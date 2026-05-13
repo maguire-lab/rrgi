@@ -2,7 +2,7 @@ use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 
 #[derive(Parser)]
-#[command(name = "rrgi", about = "Resistance Gene Identifier (Rust)", version)]
+#[command(name = "rrgi", about = "Rust Resistance Gene Identifier", version)]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Commands,
