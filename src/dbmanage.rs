@@ -114,6 +114,9 @@ fn strs(v: &[&str]) -> Val {
 }
 
 pub fn load(a: &LoadArgs) -> Result<()> {
+    let (db, data) = crate::settings::locations(a.local_database);
+    crate::settings::ensure_dir(&db)?;
+    crate::settings::ensure_dir(&data)?;
     let version_file = get_location(a.local_database)?.join("loaded_databases.json");
     let mut loaded = if version_file.is_file() {
         match pyjson::load_file(&version_file)? {
@@ -280,6 +283,9 @@ pub fn clean(local: bool) -> Result<()> {
     }
     let db = db_path();
     let data = data_path();
+    // RGI's Python package ships these directories; a freshly installed rrgi does not have them
+    crate::settings::ensure_dir(&db)?;
+    crate::settings::ensure_dir(&data)?;
     for f in listdir(&db)? {
         remove_bwt_dir(&f);
         if f.is_file() && ["adraft", "xml", "fsa", "draft", "pyc", "log"].contains(&ext_of(&f).as_str()) {

@@ -3,10 +3,36 @@
 A slightly painfully created rust port of the core of the [Resistance Gene Identifier](https://github.com/arpcard/rgi)
 (RGI).
 
+## Install
+
+With [pixi](https://pixi.sh) (Linux x86-64). It installs Rust and every tool rrgi calls (DIAMOND, BLAST+,
+Prodigal, KMA, samtools, bamtools, bedtools), so nothing else is needed:
+
+```sh
+git clone https://github.com/maguire-lab/rrgi
+cd rrgi
+pixi run install           # build rrgi and install it into the project's pixi environment
+pixi run rrgi db --auto    # download and load the latest CARD + Resistomes & Variants data
+pixi shell                 # put rrgi and its tools on PATH
+```
+
+`db --auto` is a download of about 2 GB. If you only annotate genomes or proteins, `card.json` is enough:
+
+```sh
+mkdir card && wget -O card/card.tar.bz2 https://card.mcmaster.ca/latest/data
+tar -xjf card/card.tar.bz2 -C card
+pixi run rrgi db --card card
+```
+
+The databases are kept inside the pixi environment, so load them again if you delete `.pixi`, or set
+`DB_PATH` and `DATA_PATH` to keep them elsewhere (see [Building](#building)). After `git pull`, run
+`pixi run install` again. To install without pixi, see [Building](#building).
+
 ## Quick start
 
 ```sh
 rrgi db --auto                         # download and load the latest CARD + Resistomes & Variants data
+mkdir -p out                           # the output directory must exist
 rrgi run -i genome.fasta -o out/genome # contigs: Prodigal + DIAMOND, like rgi main
 rrgi run -i R1.fastq.gz -2 R2.fastq.gz -o out/sample --include_wildcard --kmers
 ```
@@ -102,13 +128,18 @@ genome DIAMOND takes 0.92s where `blastp` takes about 25s. That is most of why P
 took 38s in 1.4 GB when it still had a BLAST path, now takes 8.6s in 261 MB (see *Performance*
 below).
 
-**This changes which genes are called, so it changes results.** The two tools find different
-alignments. On `Pseudomonas1.fasta`, of the Perfect and Strict hits 55 are shared, 6 are
-BLAST-only and 4 are DIAMOND-only: DIAMOND does not call `OXA-573`, `mexY`, `MexF` or
-`vanH gene in vanB cluster`, reports `MexC` as Strict rather than Perfect, and calls
-`Type A NfxB` where BLAST calls `Type B NfxB`. Treat rrgi's output as equivalent to
-`rgi main -a DIAMOND` and never to RGI's default; a loss like `vanH` also makes the
-corresponding gene cluster meta-model read as incomplete.
+**This changes which genes are called, so it changes results.** rrgi runs DIAMOND with exactly RGI's
+options, so treat its output as equivalent to `rgi main -a DIAMOND` and never to RGI's default. Perfect
+and Strict hits over 64 genomes of clinically important bacteria, compared with RGI 6.0.8:
+
+| RGI mode | RGI hits | rrgi hits | result |
+|---|---|---|---|
+| `-a DIAMOND` | 943 | 950 | the same, plus 7 hits that a bug makes RGI 6.0.8 drop |
+| default (BLAST) | 1145 | 950 | 898 the same, 25 a different gene at the same ORF, 222 BLAST only, 27 rrgi only |
+
+CARD's cut-offs are BLAST bitscores, and DIAMOND scores the same alignments lower, so hits near a cut-off
+are reported as Loose. The losses include `gyrA` and `parC` fluoroquinolone models and, in one genome, a
+100% identical `QnrB4`. A lost component also makes the corresponding meta-model read as incomplete.
 
 BLAST has not gone away entirely. `blastn`, with a nucleotide `makeblastdb` of the query
 contigs, still calls the rRNA gene variant models, because DIAMOND has no nucleotide-to-
@@ -144,6 +175,9 @@ The command-line flags are RGI's, spelled the same way (for example `--include_w
 `--output_file`).
 
 ## Building
+
+`pixi run install` and `pixi run test` do this inside the pixi environment (see [Install](#install)).
+Without pixi you need a Rust toolchain and a C compiler:
 
 ```sh
 cargo build --release      # binary: target/release/rrgi

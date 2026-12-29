@@ -1,0 +1,23 @@
+[workspace]
+name = "rrgi"
+channels = ["conda-forge", "bioconda"]
+platforms = ["linux-64"]
+
+[dependencies]
+# run time
+blast = ">=2.16"
+diamond = ">=2.1"
+prodigal = "2.6.3.*"
+kma = "*"
+samtools = ">=1.22"
+bamtools = ">=2.5.2"
+bedtools = ">=2.31.1"
+wget = "*"
+tar = "*"
+# build time
+rust = ">=1.85"
+c-compiler = "*"
+
+[tasks]
+install = { cmd = "cargo install --path . --root $CONDA_PREFIX --locked --force", description = "build rrgi and install it into the pixi environment" }
+test = "cargo test --release --locked"
